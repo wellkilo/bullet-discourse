@@ -2,8 +2,6 @@
 
 Code for the paper *Not Just Style: Bullet Points Mark Discourse Structure in LLM Explanations* (arXiv link to be added).
 
-Correspondence: He Dong at donghe@bit.edu.cn
-
 ## Contents
 
 | Path | What it does |
