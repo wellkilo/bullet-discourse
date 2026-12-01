@@ -80,7 +80,7 @@ def main():
                                            'puts the relations that cross sentences in P (block_list_item counts the block '
                                            'ones whose block is a list item)')
     # the rewrite R against the natural list L on the same links (C01-C12, written in both): does each link cross items?
-    pr, diffs = collections.Counter(), []
+    pr, diffs, per_q = collections.Counter(), [], []
     for c in orig12:
         kr = kl = n = 0
         for r in items[c]['relations']:
@@ -90,6 +90,7 @@ def main():
                 pr[(a, b)] += 1; n += 1; kr += a; kl += b
         if n:
             diffs.append(100.0 * (kr - kl) / n)
+            per_q.append(dict(item=c, links=n, across_R=kr, across_L=kl))
     b10, b01 = pr[(True, False)], pr[(False, True)]
     nd = b10 + b01
     p_exact = min(1.0, 2 * sum(math.comb(nd, i) for i in range(min(b10, b01) + 1)) / 2 ** nd) if nd else None
@@ -97,7 +98,7 @@ def main():
         links=sum(pr.values()), across_R=pr[(True, True)] + b10, across_L=pr[(True, True)] + b01, both_across=pr[(True, True)],
         R_only=b10, L_only=b01, neither=pr[(False, False)], mcnemar_exact_p=p_exact, items=len(diffs),
         items_R_higher=sum(d > 0 for d in diffs), items_L_higher=sum(d < 0 for d in diffs),
-        per_item_difference_t=S.t_interval(diffs),
+        per_item_difference_t=S.t_interval(diffs), per_item=per_q,
         note='links written in both R and L on C01-C12 (Qwen); per item: share across items in R minus in L, in points; '
              'links share an answer within a question, so the per-item interval is the inference, the McNemar p link-level only')
     # the same paired set for every condition: links written in both R and L (all of them are written in P as well);
