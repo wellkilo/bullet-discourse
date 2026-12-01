@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.DS_Store
+*.env
+# raw inputs and model answers stay local
+data_raw/
+# output of paper/make_numbers.py
+paper/generated/
