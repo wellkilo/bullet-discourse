@@ -76,6 +76,30 @@ def main():
         st4[name] = dict(n=sum(t4.values()), cells={'%s>%s' % (a, b): t4[(a, b)] for a in SP for b in SP},
                          P_cross_sentence=nx, in_L={k: dest[k] for k in SP + ('block_list_item',)})
     assert st4['qwen']['cells'] == res['span_transition_qwen']['cells']
+    # C14 admits two prespecified pathways (evaporation or convection), and each answer is scored on its own one. The
+    # third person's route notes (adjudication file) show different pathways in P and L for Qwen (P evaporation,
+    # L convection) and GPT-5.4 (P convection, L evaporation); Gemini and Sonnet used evaporation in both. For those two
+    # models the C14 rids pair links by position in the chain, not the same link: the pairing without them
+    C14_ROUTE_DIFFERS = ('qwen', 'gpt54')
+    sens, q2s = collections.Counter(), {}
+    for name, s_ in MODS:
+        k = n_ = 0
+        for c in chain:
+            if c == 'C14' and name in C14_ROUTE_DIFFERS:
+                continue
+            for r in items[c]['relations']:
+                x, y = fin[c + '-P' + s_]['chain'][r['rid']], fin[c + '-L' + s_]['chain'][r['rid']]
+                if W(x) and W(y):
+                    n_ += 1
+                    k += x['span'] != 'sentence' and y['span'] == 'sentence' and sorted(y.get('layout') or []) == ['list_item']
+                    if x['span'] != 'sentence':
+                        sens[y['span']] += 1
+        q2s[name] = dict(moved=k, both=n_)
+    res['span_transition_c14_same_route'] = dict(
+        excluded=['C14' + ('' if m == 'qwen' else '@' + m) for m in C14_ROUTE_DIFFERS],
+        P_cross_sentence=sum(sens.values()), in_L={k: sens[k] for k in SP}, strict_Q2=q2s,
+        note='as span_transition_by_model (four_models) and the strict Q2 count, leaving out the C14 answers whose P and '
+             'L were scored on different pathways')
     res['span_transition_by_model'] = dict(st4, note='as span_transition_qwen, for every model and pooled; in_L: where L '
                                            'puts the relations that cross sentences in P (block_list_item counts the block '
                                            'ones whose block is a list item)')
