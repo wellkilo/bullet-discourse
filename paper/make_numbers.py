@@ -65,6 +65,9 @@ def ci1s(name, v):
     put(name, sf1(v[0])); put(name + '_ci', '[%s, %s]' % (f1(v[1]), f1(v[2])))
 
 
+_num_words = {0: 'none', 1: 'one', 2: 'two', 3: 'three', 4: 'four', 5: 'five', 6: 'six', 7: 'seven', 8: 'eight', 9: 'nine'}
+
+
 # ---------------------------------------------------------------- human baseline (GUM; results of the earlier study)
 g = load('gum_relation_vs_connective.json'); bb = g['by_boundary']
 put('gumDocs', str(g['docs']))
@@ -98,9 +101,17 @@ ci('listI', est['list_I']); ci('listP', est['list_P']); ci('sentI', est['sent_I'
 ci('gumI', est['gum_I']); ci('gumP', est['gum_P'])
 ci('POne', pr['P1_list_minus_gum_I']); ci('PTwo', pr['P2_list_minus_sentence_I'])
 put('PTwoAbs', f1(abs(pr['P2_list_minus_sentence_I'][0])))
-# P1 is the broken-chain test; the text says its whole interval stays below the 5-point excess it required
+# P1 is the broken-chain test. Its interval mixes a model-side bootstrap with the anchors' Jeffreys posterior, so the text
+# reads it against a 5-point margin without a significance level, and adds a bound that needs no model of the anchors:
+# the anchor rate cannot be negative, so the excess cannot exceed the model list rate, whose interval ends below 5 points
 put('POneHi', f1(pr['P1_list_minus_gum_I'][2]))
-assert pr['P1_list_minus_gum_I'][2] < 5.0, '"the upper end lies below the 5-point excess P1 required"'
+assert -5 < pr['P1_list_minus_gum_I'][1] and pr['P1_list_minus_gum_I'][2] < 5, '"the interval lies inside a 5-point margin"'
+assert est['gum_I'][0] == 0 and abs(pr['P1_list_minus_gum_I'][0] - est['list_I'][0]) < 0.05, 'P1 = list rate - 0 anchors'
+put('listIHi', f1(est['list_I'][2]))
+assert est['list_I'][2] < 5, '"the interval for the model list rate ends below the 5-point excess"'
+# why the mixed interval carries no level (appendix): at a 5% anchor rate, all anchors show none with probability 0.95^n
+put('gumZeroAtFive', f1(100 * 0.95 ** ag['human']['n']))
+assert 100 * 0.95 ** ag['human']['n'] > 2.5, '"more often than the nominal 2.5%"'
 for p in ('2023', '2024', '2025', '2026'):
     ci('listI' + {'2023': 'A', '2024': 'B', '2025': 'C', '2026': 'D'}[p], est['list_I_' + p])
 # GPT-6 list boundaries carry no implication at all, so the stratified bootstrap collapses to [0, 0]; report the Wilson
@@ -430,6 +441,16 @@ ci2('rTwoQOneNoCFourteen', q1['leave_one_item_out']['per_item_dropped']['C14'], 
 put('rTwoQOneLooItem', q1['leave_one_item_out']['lowest_lower_bound']['item'])
 put('rTwoQOneLooLo', f2(q1['leave_one_item_out']['lowest_lower_bound']['delta_t'][1]))
 assert q1['delta_t'][1] > 0 and not q1['leave_one_item_out']['verdict_changes_when_dropping']
+# "the point estimate stays positive throughout, but the interval includes zero within either subtype, for middle links,
+# and when any one of <items> is dropped; every lower bound stays above the -5-point margin"
+_q1loo = q1['leave_one_item_out']['per_item_dropped']
+_q1all = [q1['by_subtype']['mechanism'], q1['by_subtype']['procedure'], q1['without_C12'], q1['without_C09_C12']] + list(_q1loo.values())
+assert all(v[0] > 0 for v in _q1all), '"the point estimate stays positive"'
+assert q1['by_subtype']['mechanism'][1] < 0 and q1['by_subtype']['procedure'][1] < 0 and q1['delta_middle_t'][1] < 0
+assert min(v[1] for v in _q1all) > -5, '"every lower bound stays above the -5-point margin"'
+_q1zero = sorted(k for k, v in _q1loo.items() if v[1] <= 0)
+assert q1['leave_one_item_out']['lowest_lower_bound']['item'] in _q1zero and len(_q1zero) >= 2
+put('rTwoQOneLooZeroItems', ', '.join(_q1zero[:-1]) + ', or ' + _q1zero[-1])
 
 # Q2 strict relocation (Qwen)
 q2 = r2['Q2_relocation']
@@ -481,6 +502,16 @@ for tag_m, suf in MOD_MAP + [('four_models', 'All')]:
     xshare[tag_m] = d['across'] / nx
 dx = t4['in_L']
 put('rTwoXKeptShareAll', f1(100.0 * (dx['sentence'] + dx['block']) / t4['P_cross_sentence']))
+put('rTwoXKeptAll', str(dx['sentence'] + dx['block']))
+# the same relations (stated in both formats) counted on sentence boundaries in both: paired, like for like
+put('rTwoCoXPShare', f1(100.0 * t4['P_cross_sentence'] / t4['n']))
+_colx = sum(t4['cells']['%s>%s' % (a, b_)] for a, _ in SPK for b_ in ('block', 'across'))
+put('rTwoCoXL', str(_colx)); put('rTwoCoXLShare', f1(100.0 * _colx / t4['n']))
+assert _colx < t4['P_cross_sentence'] and (t4['P_cross_sentence'] - _colx) / t4['n'] < 0.05, \
+    '"lists spread links over sentences about as often as prose does"'
+assert (dx['sentence'] + dx['block']) / t4['P_cross_sentence'] > 0.5, '"most of them stay inside one block"'
+assert all((tb[m]['in_L']['sentence'] + tb[m]['in_L']['block']) / tb[m]['P_cross_sentence'] > 0.5 for m, _ in MOD_MAP), \
+    '"every model keeps most of them there"'
 # C14 pairs links of different pathways for Qwen and GPT-5.4 (route notes); the pairing without those two answers
 sr = r2d['span_transition_c14_same_route']
 put('rTwoXSameRouteN', str(sr['P_cross_sentence']))
@@ -520,6 +551,16 @@ put('rTwoOtherBlockKAll', str(lw['other']))
 lx = r2d['L_across_block_layout']
 assert lx['between_list_items'] + lx.get('other', 0) == jn['four_models']['L_crossing_item_joints']['k']
 put('rTwoAcrossItemsK', str(lx['between_list_items'])); put('rTwoAcrossLeadK', str(lx.get('other', 0)))
+# J (Eq. 7) against the joints of Eq. (1): J also counts the lead-in-to-item crossings and misses multi-sentence relations
+# inside a list answer's lead-in or other prose paragraph
+e1 = r2d['L_eq1_joints']
+assert e1['n'] == jn['four_models']['L_crossing_item_joints']['n']
+assert (e1['across_between_items'], e1['across_other']) == (lx['between_list_items'], lx.get('other', 0))
+put('rTwoBlockLeadK', _num_words[e1['block_in_prose_paragraph']])
+assert e1['block_in_prose_paragraph'] == 1, '"the one multi-sentence relation inside a lead-in paragraph" (singular)'
+put('rTwoJointLEqOneK', str(e1['crossing_eq1_joints']))
+put('rTwoJointLEqOne', f1(100.0 * e1['crossing_eq1_joints'] / e1['n']))
+assert abs(e1['crossing_eq1_joints'] - jn['four_models']['L_crossing_item_joints']['k']) <= 2, '"differ by at most a couple"'
 put('rTwoOtherBlockLAll', f1(100.0 * lw['other'] / jn['four_models']['L_inside_one_block']['n']))
 nc = r2d['joints_without_qwen_C14L']
 put('rTwoNoCFourteenJointLAll', f1(nc['four_models']['L_crossing_item_joints']['share']))
@@ -563,6 +604,274 @@ for k, name in (('links', 'Links'), ('across_R', 'AcrossR'), ('across_L', 'Acros
 put('rTwoRLp', '%.4f' % rl['mcnemar_exact_p'] if rl['mcnemar_exact_p'] >= 0.0001 else '$<$0.0001')
 ci1s('rTwoRLDiff', rl['per_item_difference_t'])
 assert rl['R_only'] > rl['L_only'] and rl['items_L_higher'] == 0
+
+# How Qwen's format-only rewrites segment the prose (analysis_pivot/scripts/rewrite_segmentation.py qwen)
+rsq = load('rewrite_segmentation.json')['qwen_study2_R']
+put('rTwoRSegOne', str(rsq['one_sentence_per_bullet'])); put('rTwoRSegN', str(rsq['answers']))
+put('rTwoRSents', str(rsq['p_sentences'])); put('rTwoRBullets', str(rsq['bullets']))
+put('rTwoRVerbatim', f0(100.0 * rsq['verbatim'] / rsq['p_sentences']))
+put('rTwoRNearVerbatim', f0(100.0 * rsq['near_verbatim'] / rsq['p_sentences']))
+put('rTwoRMultiP', str(rsq['P_multi'])); put('rTwoRMultiAcross', str(rsq['P_multi_to_R_across']))
+put('rTwoRIff', str(rsq['R_across_iff_P_multi']))
+pv = rsq['projection_validation']
+put('rTwoRProjAgree', str(pv['agree'])); put('rTwoRProjN', str(pv['projected']))
+put('rTwoRProjNone', str(sum(v for k, v in pv['cells'].items() if k.startswith('none'))))
+assert rsq['links_written_R_and_L'] == rl['links'], 'same 42 links as the R vs L comparison'
+assert rsq['P_multi_to_R_across'] == rl['across_R'], '"every link that spans items in R spans sentences in P"'
+assert rsq['one_sentence_per_bullet'] >= rsq['answers'] - 1, '"all but one rewrite put one sentence per bullet"'
+assert pv['agree'] == pv['projected'], '"the projection agrees with the human R labels on every projectable link"'
+ev = rsq['exploratory_location_validation']
+put('rTwoRXAgree', str(ev['agree'])); put('rTwoRXN', str(ev['located']))
+assert ev['agree'] == ev['located']
+
+# P1: format-only rewrites by more rewriters (rewrite_segmentation.py score); strict = pre-registered projection,
+# X = content-word location added after the pre-registration (reported apart)
+rw = load('rewrite_segmentation.json')['rewrites']
+TAGS = (('qwen', 'Qwen'), ('gemini38f', 'Gem'), ('gpt54', 'Gpt'), ('sonnet55', 'Son'))
+for cond, pre in (('R-self', 'pOneR'), ('B-gpt4o', 'pOneB')):
+    res = rw[cond]; pb = res['pooled_by_question']
+    put(pre + 'N', str(sum(v['rewrites'] for v in res['by_model'].values())))
+    put(pre + 'OneBullet', str(sum(v['one_sentence_per_bullet'] for v in res['by_model'].values())))
+    put(pre + 'Bps', '%.2f' % (sum(v['bullets'] for v in res['by_model'].values()) / sum(v['p_sentences'] for v in res['by_model'].values())))
+    put(pre + 'Headings', str(sum(v['with_headings'] for v in res['by_model'].values())))
+    put(pre + 'Nested', str(sum(v['with_nested'] for v in res['by_model'].values())))
+    for kind, suf in (('strict', ''), ('exploratory', 'X')):
+        q = pb[kind]
+        put(pre + suf + 'Across', f1(q['across_rewrite']['share'])); put(pre + suf + 'Across_ci', '[%s, %s]' % tuple(f1(x) for x in q['across_rewrite']['boot']))
+        put(pre + suf + 'L', f1(q['across_L']['share'])); put(pre + suf + 'L_ci', '[%s, %s]' % tuple(f1(x) for x in q['across_L']['boot']))
+        put(pre + suf + 'Links', str(q['across_rewrite']['n']))
+        ci1s(pre + suf + 'Diff', q['per_item_difference_t'])
+        assert q['per_item_difference_t'][1] > 0, '%s %s: "rewrites place more links across items than natural lists"' % (cond, kind)
+    put(pre + 'Unproj', str(sum(v['unprojected'] for v in res['by_model'].values())))
+    put(pre + 'XUnres', str(sum(v['exploratory_split_aware']['unresolved'] for v in res['by_model'].values())))
+    put(pre + 'XSplit', str(sum(v['exploratory_split_aware']['split_single_sentence'] for v in res['by_model'].values())))
+    for m, t in TAGS:
+        v = res['by_model'][m]; e = v['exploratory_split_aware']
+        put(pre + 'One' + t, str(v['one_sentence_per_bullet'])); put(pre + 'Bps' + t, '%.2f' % (v['bullets'] / v['p_sentences']))
+        ci1s(pre + 'Diff' + t, v['per_item_difference_t']); ci1s(pre + 'XDiff' + t, e['per_item_difference_t'])
+        put(pre + 'Across' + t, f1(v['across_rewrite']['share'])); put(pre + 'L' + t, f1(v['across_L']['share']))
+        put(pre + 'XAcross' + t, f1(e['across_rewrite']['share'])); put(pre + 'XL' + t, f1(e['across_L']['share']))
+        put(pre + 'Unproj' + t, str(v['unprojected'])); put(pre + 'Links' + t, str(v['links']))
+        assert e['per_item_difference_t'][0] > 0, '%s %s: exploratory difference positive for every model' % (cond, m)
+put('pOneRPerRewriter', '24')
+for cond in ('R-self', 'B-gpt4o'):
+    q = rw[cond]['pooled_by_question']['exploratory']
+    assert 45 <= q['across_rewrite']['share'] <= 60, '"about half of the links across bullets"'
+    assert 18 <= q['across_L']['share'] <= 25, '"about a fifth in natural lists"'
+
+# Study 3 materials (study3_pairs.py build / locsummary)
+s3m = load('study3_versions_manifest.json'); s3s = s3m['summary']; s3l = load('study3_location_summary.json')
+put('sThreeAnswersAll', str(s3l['answers'])); put('sThreeWritten', str(s3l['written'])); put('sThreeLocated', str(s3l['located']))
+put('sThreeN', str(s3s['n_answers']))
+put('sThreeExclLost', str(sum(1 for v in s3s['excluded'].values() if v.startswith('unlocated'))))
+put('sThreeExclNone', str(sum(1 for v in s3s['excluded'].values() if v.startswith('no multi'))))
+put('sThreeMulti', str(s3s['multi_links_total'])); put('sThreeCut', str(s3s['dose_Gx_total'])); put('sThreeAllCut', str(s3s['dose_Gx_all_cut']))
+put('sThreePrompts', str(s3s['n_prompts'])); put('sThreeSents', str(sum(a['n_sentences'] for a in s3m['answers'].values())))
+assert s3l['written'] == jn['four_models']['P_crossing_sentence_joints']['n'], 'same written P links as Study 2'
+assert s3s['n_answers'] + len(s3s['excluded']) == s3l['answers']
+
+# Study 3 results (study3_analyze.py -> results/study3.json); W in percent, 50 = indifference
+S3 = load('study3.json'); S3T = S3['table']
+S3EV = [('judge', 'gpt54', 'JGpt', 'GPT-5.4'), ('judge', 'sonnet55', 'JSon', 'Claude Sonnet 5.5'),
+        ('judge', 'gemini38f', 'JGem', 'Gemini 3.8 Flash'), ('judge', 'qwen', 'JQwen', 'Qwen3.8-27B'),
+        ('judge', 'pooled', 'JPool', 'Judges, pooled'),
+        ('rm', 'skywork_llama', 'RSkyL', 'Skywork-V2 Llama-8B'), ('rm', 'skywork_qwen', 'RSkyQ', 'Skywork-V2 Qwen3-8B'),
+        ('rm', 'tulu3', 'RTulu', 'Tulu 3 8B RM'), ('rm', 'offsetbias', 'ROff', 'OffsetBias 8B RM'),
+        ('rm', 'nemotron32', 'RNemo', 'Nemotron 32B RM'), ('rm', 'pooled', 'RPool', 'Reward models, pooled')]
+
+
+def s3get(cls, ev, contrast, group='all', stat='W'):
+    """[est, lo, hi] oriented as in the contrast name; 'SoverP'/'GoverP' flip PvS/PvG to the list's side."""
+    if contrast in ('SoverP', 'GoverP'):
+        v = S3T.get('|'.join((cls, ev, 'PvS' if contrast == 'SoverP' else 'PvG', group, stat)))
+        return None if v is None else [round(100 - v[0], 1), round(100 - v[2], 1), round(100 - v[1], 1)]
+    return S3T.get('|'.join((cls, ev, contrast, group, stat)))
+
+
+S3C = (('GvGx', 'GGx'), ('GvM', 'GM'), ('SvG', 'SG'), ('SoverP', 'SP'), ('GoverP', 'GP'), ('GvGx-GvM', 'Place'),
+       ('GoverP-SoverP', 'ListDiff'))
+for cls, ev, tag, _ in S3EV:
+    for c, ct in S3C:
+        v = s3get(cls, ev, c)
+        if v is not None:
+            put('sThree%s%s' % (tag, ct), f1(v[0])); put('sThree%s%s_ci' % (tag, ct), '[%s, %s]' % (f1(v[1]), f1(v[2])))
+    if cls == 'rm' and ev != 'pooled':
+        v = s3get(cls, ev, 'GvGx', stat='d')
+        if v is not None:
+            put('sThree%sdGGx' % tag, f2(v[0])); put('sThree%sdGGx_ci' % tag, '[%s, %s]' % (f2(v[1]), f2(v[2])))
+    for g, gt in (('dose1', 'DoseOne'), ('dose2', 'DoseTwo'), ('dose3+', 'DoseThree'), ('model_qwen', 'MQwen'),
+                  ('model_gemini38f', 'MGem'), ('model_gpt54', 'MGpt'), ('model_sonnet55', 'MSon')):
+        v = s3get(cls, ev, 'GvGx', group=g)
+        if v is not None and ev == 'pooled':
+            put('sThree%s%s' % (tag, gt), f1(v[0])); put('sThree%s%s_ci' % (tag, gt), '[%s, %s]' % (f1(v[1]), f1(v[2])))
+for j, jd in S3['judge_diagnostics'].items():
+    tag = {'gpt54': 'JGpt', 'sonnet55': 'JSon', 'gemini38f': 'JGem', 'qwen': 'JQwen'}[j]
+    put('sThree%sTie' % tag, f1(jd['tie_rate'])); put('sThree%sFirst' % tag, f1(jd['first_position_wins']))
+    put('sThree%sCons' % tag, f1(jd['order_consistency'])); put('sThree%sMissing' % tag, str(jd['missing_verdict']))
+    put('sThree%sTieGM' % tag, f1(jd['tie_rate_by_contrast']['GvM']))
+    put('sThree%sTieGGx' % tag, f1(jd['tie_rate_by_contrast']['GvGx']))
+assert all(jd['tie_rate_by_contrast']['GvM'] == 100.0 for jd in S3['judge_diagnostics'].values()), \
+    '"every judge called every placebo pair a tie"'
+assert S3['primary']['judge']['sensitive_to_link_placement'], '"by the pre-registered rule, the judges are sensitive"'
+_jind = {j: s3get('judge', j, 'GvGx') for j in ('gpt54', 'sonnet55', 'gemini38f', 'qwen')}
+assert [j for j, v in _jind.items() if v[1] > 50] == ['sonnet55', 'gemini38f', 'qwen'] and _jind['gpt54'][1] < 50 < _jind['gpt54'][2], \
+    '"three of the four individually; GPT-5.4 is not"'
+_dose = [s3get('judge', 'pooled', 'GvGx', group=g)[0] for g in ('dose1', 'dose2', 'dose3+')]
+assert _dose[0] < _dose[1] < _dose[2], '"the preference grows with the number of links cut"'
+_jm = {m: s3get('judge', 'pooled', 'GvGx', group='model_' + m)[0] for m in ('qwen', 'gemini38f', 'gpt54', 'sonnet55')}
+assert min(_jm.values()) > 50 and min(_jm, key=_jm.get) == 'qwen' and max(_jm, key=_jm.get) == 'sonnet55', \
+    '"above 50 for the answers of each model, from Qwen\'s to Claude Sonnet\'s"'
+assert s3get('judge', 'pooled', 'SvG')[1] > 50 and s3get('judge', 'gemini38f', 'SvG')[2] < 50, \
+    '"judges preferred S to G, except Gemini"'
+assert s3get('judge', 'pooled', 'SoverP')[2] < 50 and s3get('judge', 'pooled', 'GoverP')[2] < 50, '"the prose beat both lists"'
+put('sThreeDoseOneN', str(S3['dose_groups']['dose1'])); put('sThreeDoseTwoN', str(S3['dose_groups']['dose2']))
+put('sThreeDoseThreeN', str(S3['dose_groups']['dose3+']))
+put('sThreeNJudges', str(len(S3['judges']))); put('sThreeNRMs', str(len(S3['reward_models'])))
+# reward-model counts used in the text (computed, never typed)
+_rms = [r for r in ('skywork_llama', 'skywork_qwen', 'tulu3', 'offsetbias', 'nemotron32') if r in S3['reward_models']]
+_rm_place = [r for r in _rms if s3get('rm', r, 'GvGx')[1] > 50 or s3get('rm', r, 'GvGx')[2] < 50]
+_rm_placebo = [r for r in _rms if s3get('rm', r, 'GvM')[1] > 50 or s3get('rm', r, 'GvM')[2] < 50]
+_rm_prose = [r for r in _rms if s3get('rm', r, 'PvS')[1] > 50 and s3get('rm', r, 'PvG')[1] > 50]
+put('sThreeRMPlaceN', _num_words[len(_rm_place)]); put('sThreeRMPlaceboN', _num_words[len(_rm_placebo)])
+put('sThreeRMProseN', _num_words[len(_rm_prose)]); put('sThreeNRMsWord', _num_words[len(_rms)])
+_dabs = max(abs(s3get('rm', r, 'GvGx', stat='d')[0]) for r in _rms)          # point estimates
+put('sThreeRMdMax', '%.2f' % _dabs)
+RM_NAME = {'skywork_llama': 'Skywork-V2 on Llama-3.1-8B', 'skywork_qwen': 'Skywork-V2 on Qwen3-8B', 'tulu3': 'Tulu~3',
+           'offsetbias': 'OffsetBias', 'nemotron32': 'Nemotron-32B'}
+
+
+def _names(keys):
+    n = [RM_NAME[k] for k in keys]
+    return n[0] if len(n) == 1 else ', '.join(n[:-1]) + (',' if len(n) > 2 else '') + ' and ' + n[-1]
+
+
+assert _rm_place and all(s3get('rm', r, 'GvGx')[1] > 50 for r in _rm_place), '"the sensitive reward models prefer G"'
+put('sThreeRMPlaceNames', _names(_rm_place))
+put('sThreeRMPlaceVals', ' and '.join('%s\\%%' % f1(s3get('rm', r, 'GvGx')[0]) for r in _rm_place))
+_dpl = max(abs(s3get('rm', r, 'GvM', stat='d')[0]) for r in _rms)
+put('sThreeRMdPlaceboMax', '%.2f' % _dpl)
+assert _dpl > _dabs, '"the marker moves them more than link placement does"'
+_rm_other = [r for r in _rms if r not in _rm_place]
+assert _rm_other and all(s3get('rm', r, 'GvGx')[0] < 50 for r in _rm_other), '"the others lean, if anything, toward Gx"'
+put('sThreeRMOtherN', _num_words[len(_rm_other)])
+_wgg = {r: s3get('rm', r, 'GvGx')[0] for r in _rms}
+put('sThreeRMMinW', f1(min(_wgg.values()))); put('sThreeRMMaxW', f1(max(_wgg.values())))
+assert max(_wgg, key=_wgg.get) == 'offsetbias', '"OffsetBias ranks G above Gx most often"'
+
+# Study 3 spot check (study3_spotcheck.py -> results/study3_spotcheck.json) and the run without the queried answers
+SC = load('study3_spotcheck.json'); SCR = load('study3_spotcheck_robust.json')
+assert SC['construction_errors'] == 0 and not SC['versions_rebuilt'] and SC['versions_sha256'] == s3m['sha256'], \
+    '"no construction error; the versions were not rebuilt"'
+assert SC['problems_check1_sentences'] == 0 and SC['problems_check3_boundaries'] == 0, '"no cut or joined sentence, no boundary off"'
+assert all(q['check'] == 2 for q in SC['queries']), '"every query concerned which sentences a link points to"'
+_sc_q = [q['answer'] for q in SC['queries']]
+assert sorted(SCR['excluded']) == sorted(_sc_q) and SCR['answers'] == s3s['n_answers'] - len(_sc_q)
+put('sThreeSpotN', str(SC['n_sampled'])); put('sThreeSpotQ', _num_words[len(_sc_q)]); put('sThreeSpotQLinks', _num_words[SC['n_links_queried']])
+put('sThreeSpotChange', _num_words[sum(q['queried_reading_would_change_G_or_Gx'] for q in SC['queries'])])
+put('sThreeRobN', str(SCR['answers']))
+for cls, tag in (('judge', 'J'), ('rm', 'R')):
+    v = SCR['table']['%s|pooled|GvGx|all|W' % cls]
+    put('sThreeRob%sPool' % tag, f1(v[0])); put('sThreeRob%sPool_ci' % tag, '[%s, %s]' % (f1(v[1]), f1(v[2])))
+    assert SCR['primary'][cls]['sensitive_to_link_placement'] == S3['primary'][cls]['sensitive_to_link_placement'], \
+        '"both verdicts stand without the queried answers"'
+put('sThreeRMOtherLo', f1(min(s3get('rm', r, 'GvGx')[0] for r in _rm_other)))
+put('sThreeRMOtherHi', f1(max(s3get('rm', r, 'GvGx')[0] for r in _rm_other)))
+_dash = [r for r in _rm_placebo if s3get('rm', r, 'GvM')[1] > 50]      # prefer the dash (G) to the asterisk (M)
+_star = [r for r in _rm_placebo if s3get('rm', r, 'GvM')[2] < 50]
+assert _dash and _star, '"in opposite directions"'
+put('sThreeRMDashNames', _names(_dash)); put('sThreeRMStarN', _num_words[len(_star)])
+assert not S3['primary']['rm']['sensitive_to_link_placement'], '"the reward models are not sensitive as a class, by the pre-registered rule"'
+assert all(abs(s3get('rm', r, 'GvM', stat='d')[0]) + 0.005 >= abs(s3get('rm', r, 'GvGx', stat='d')[0]) for r in _rm_placebo), \
+    '"the bullet marker moves them at least as much as link placement"'
+assert len(_rm_placebo) > len(_rms) / 2, '"most of them separate G from its placebo twin"'
+assert abs(s3get('rm', 'pooled', 'GvM')[0] - 50) > abs(s3get('rm', 'pooled', 'GvGx')[0] - 50), \
+    '"pooled, they separate a version from its placebo twin more clearly than from its link-cutting twin"'
+print('reward models scored:', _rms, '| placement sensitive:', _rm_place, '| placebo:', _rm_placebo, '| prose over both lists:', _rm_prose)
+
+# Study 2 evidence-quote language (evidence_language.py -> results/study2_evidence_language.json)
+EVL = load('study2_evidence_language.json')
+assert EVL['annotator1']['chinese'] == 0, '"annotator 1 quoted the English text for all of their evidence"'
+put('rTwoEvOneN', str(EVL['annotator1']['quotes'])); put('rTwoEvTwoN', str(EVL['annotator2']['quotes']))
+put('rTwoEvTwoZh', str(EVL['annotator2']['chinese'])); put('rTwoEvTwoZhShare', f1(EVL['annotator2']['share_chinese']))
+
+# Study 3 post hoc analyses requested in review (study3_posthoc.py -> results/study3_posthoc.json); not pre-registered
+PH = load('study3_posthoc.json'); PHT = PH['table']; PHO = PH['openers']
+for cls in ('judge', 'rm'):
+    for c in ('GvGx', 'GvM'):
+        assert abs(PHT['%s|pooled|%s|all' % (cls, c)][0] - s3get(cls, 'pooled', c)[0]) < 0.06, 'post hoc script reproduces study3.json'
+_jr = PHT['judge-rm|GvGx|all']
+ci1s('sThreeJRDiff', _jr); put('sThreeJRDiffAbs', f1(abs(_jr[0])))
+assert _jr[0] > 0 and _jr[1] < 0 < _jr[2], '"the judges\' pooled win rate is higher, but the paired interval includes zero"'
+put('sThreeOpenG', f1(PHO['share_G'])); put('sThreeOpenGx', f1(PHO['share_Gx']))
+put('sThreeOpenCut', f1(PHO['share_gx_cut_starts'])); put('sThreeOpenOther', f1(PHO['share_gx_other_starts']))
+put('sThreeOpenStarts', str(PHO['bullet_starts_each']))
+put('sThreeOpenAnaph', ', '.join(PH['opener_lists']['anaphoric'])); put('sThreeOpenNConn', str(len(PH['opener_lists']['connective'])))
+put('sThreeOpenConnEx', ', '.join(PH['opener_lists']['connective'][:6]))
+put('sThreeOpenNoMoreN', str(PHO['answers_gx_no_more'])); put('sThreeOpenFewerN', str(PHO['answers_gx_fewer']))
+put('sThreeOpenMoreN', str(PHO['answers_gx_more']))
+assert PHO['share_Gx'] > PHO['share_G'] and PHO['share_gx_cut_starts'] > PHO['share_gx_other_starts'], \
+    '"Gx starts more bullets with a backward-pointing word, mostly where it cuts a link"'
+assert PHO['answers_gx_no_more'] + PHO['answers_gx_more'] == s3s['n_answers']
+for g, tag in (('gx_no_more_openers', 'NoMore'), ('gx_more_openers', 'More')):
+    ci('sThreeOpen%sJ' % tag, PHT['judge|pooled|GvGx|%s' % g]); ci('sThreeOpen%sR' % tag, PHT['rm|pooled|GvGx|%s' % g])
+assert PHT['judge|pooled|GvGx|gx_no_more_openers'][1] > 50, '"where Gx adds no such opener, the judges still prefer G"'
+assert PHT['judge|pooled|GvGx|gx_more_openers'][0] > PHT['judge|pooled|GvGx|gx_no_more_openers'][0], \
+    '"the preference is larger where Gx adds such openers"'
+assert PHT['rm|pooled|GvGx|gx_no_more_openers'][1] < 50 < PHT['rm|pooled|GvGx|gx_no_more_openers'][2]
+
+# Table 14 denominators: links stated in both P and L, and how many each method places
+for cond, pre in (('R-self', 'pOneR'), ('B-gpt4o', 'pOneB')):
+    res = rw[cond]; pb = res['pooled_by_question']; tot_all = 0
+    for m, t in TAGS:
+        v = res['by_model'][m]; tot = v['links'] + v['unprojected']; tot_all += tot
+        put(pre + 'Total' + t, str(tot)); put(pre + 'XPlaced' + t, str(v['exploratory_split_aware']['resolved']))
+        e = v['exploratory_split_aware']
+        assert e['resolved'] + e['split_single_sentence'] + e['unresolved'] == tot, (cond, m)
+    put(pre + 'Total', str(tot_all)); put(pre + 'XPlaced', str(pb['exploratory']['across_rewrite']['n']))
+    assert pb['strict']['across_rewrite']['n'] == sum(v['links'] for v in res['by_model'].values())
+    assert pb['exploratory']['across_rewrite']['n'] == sum(v['exploratory_split_aware']['resolved'] for v in res['by_model'].values())
+assert N['pOneRTotal'] == N['pOneBTotal'], 'both rewriters start from the same links'
+# Worst-case bounds over all links stated in both P and L: the links a method does not place take the most extreme status
+# in the rewrite (all inside one block, or all across blocks), against the natural list's status on every link
+_bounds = {}
+for cond, pre in (('R-self', 'pOneR'), ('B-gpt4o', 'pOneB')):
+    bm = rw[cond]['by_model']
+    tot = sum(sum(v['exploratory_split_aware']['cells'].values()) for v in bm.values())
+    assert str(tot) == N[pre + 'Total']
+    l_all = sum(n for v in bm.values() for k, n in v['exploratory_split_aware']['cells'].items() if k.endswith('L across'))
+    assert str(l_all) == N['rTwoSpanFourLAcross'], 'natural lists: the human span labels of the same links'
+    for suf, k_r, n_p in (('', sum(v['across_rewrite']['k'] for v in bm.values()), sum(v['links'] for v in bm.values())),
+                          ('X', sum(v['exploratory_split_aware']['across'] for v in bm.values()),
+                           sum(v['exploratory_split_aware']['resolved'] for v in bm.values()))):
+        lo, hi = 100.0 * (k_r - l_all) / tot, 100.0 * (k_r + tot - n_p - l_all) / tot
+        put(pre + suf + 'BoundLo', sf1(lo)); put(pre + suf + 'BoundHi', sf1(hi)); put(pre + suf + 'Left', str(tot - n_p))
+        _bounds[pre + suf] = (lo, hi)
+put('pOneLAllAcrossK', str(l_all)); put('pOneLAllAcross', f1(100.0 * l_all / tot))
+assert _bounds['pOneR'][0] > 0 and _bounds['pOneRX'][0] > 0, '"self-rewrites: positive however the unplaced links fall"'
+assert _bounds['pOneB'][0] < 0 < _bounds['pOneB'][1], '"preregistered GPT-4o projection: the bounds include zero"'
+assert _bounds['pOneBX'][0] > 0, '"content-word location: positive however the remaining GPT-4o links fall"'
+assert rw['B-gpt4o']['pooled_by_question']['strict']['across_L']['share'] < 100.0 * l_all / tot, \
+    '"the placed subset is selective: natural lists put fewer of these links across blocks than of all links"'
+_bl = {m: rw['B-gpt4o']['by_model'][m]['links'] for m, _ in TAGS}
+put('pOneBLinksMin', _num_words.get(min(_bl.values()), str(min(_bl.values()))))
+assert min(_bl, key=_bl.get) == 'sonnet55', '"the smallest cell: GPT-4o rewrites of Claude Sonnet\'s answers"'
+assert all(rw['R-self']['by_model'][m]['per_item_difference_t'][0] > 0 for m, _ in TAGS), '"positive for all four"'
+for cond in ('R-self', 'B-gpt4o'):
+    for kind in ('strict', 'exploratory'):
+        q = rw[cond]['pooled_by_question'][kind]
+        assert q['across_rewrite']['share'] > 2 * q['across_L']['share'], '"more than twice the share in natural lists"'
+    unp = sum(v['unprojected'] for v in rw[cond]['by_model'].values())
+    left = sum(v['exploratory_split_aware']['unresolved'] + v['exploratory_split_aware']['split_single_sentence']
+               for v in rw[cond]['by_model'].values())
+    assert left < unp / 2, '"the content-word location places most of the remaining links"'
+strict_r_pass = [m for m, _ in TAGS if rw['R-self']['by_model'][m]['per_item_difference_t'][1] > 0]
+put('pOneRStrictPass', _num_words[len(strict_r_pass)])
+assert strict_r_pass == ['qwen', 'gemini38f', 'gpt54'], '"three of the four models replicate under the pre-registered projection; Sonnet does not"'
+assert all(rw['R-self']['by_model'][m]['exploratory_split_aware']['per_item_difference_t'][1] > 0 for m, _ in TAGS), \
+    '"under the content-word location every model replicates"'
+assert rw['B-gpt4o']['by_model']['sonnet55']['exploratory_split_aware']['per_item_difference_t'][1] < 0 < \
+    rw['B-gpt4o']['by_model']['qwen']['exploratory_split_aware']['per_item_difference_t'][1], \
+    '"GPT-4o rewrites: positive for every source model, with the interval for Sonnet\'s answers touching zero"'
 
 # Factor elaboration (Qwen 12 items)
 fe = r2['factor_elaboration']; fc = r2d['factor_counts']
@@ -614,6 +923,8 @@ put('rTwoErrGpt', str(er['extension']['gpt54']))
 q5 = r2['Q5_rewrite']
 ci('rTwoQFiveKept', q5['kept_share'])
 put('rTwoQFiveAdded', str(q5['added_vs_source']))
+assert q5['added_vs_source'] == 0 and N['rTwoQFiveKept'] == '100.0', \
+    '"passed both fidelity checks: all required links kept, no causal claim added"'
 put('rTwoQFiveRmP', f1(q5['delta_R_minus_P_t'][0]))
 ci2('rTwoQFiveRmL', q5['delta_R_minus_L_t'], signed=True)
 
@@ -1037,6 +1348,72 @@ fig_r2 = r"""%% Generated by paper/make_numbers.py. Do not edit by hand.
        ', '.join('%s (%d)' % (q['item'], q['links']) for q in PQ), '\n'.join(b4),
        F4, DOT4('navy'), DOT4('burgundy'), rl4['items_R_higher'], rl4['items'], rl4['items_L_higher'])
 write_all('fig_r2_joints.tex', fig_r2)
+
+# ---------------------------------------------------------------- Figure: Study 3 forest plot (fig_study3.tex)
+# Win rates with 95% cluster-bootstrap intervals; judges accentblue, reward models amber (palette validated with the
+# dataviz validator: all checks pass, CVD dE 26.3); pooled rows larger markers, bold labels, tinted band, value label.
+S3Y = {'gpt54': 0, 'sonnet55': 1, 'gemini38f': 2, 'qwen': 3, ('judge', 'pooled'): 4.0,
+       'skywork_llama': 5.4, 'skywork_qwen': 6.4, 'tulu3': 7.4, 'offsetbias': 8.4, 'nemotron32': 9.4, ('rm', 'pooled'): 10.4}
+s3_panels = [('GvGx', '(a) G over Gx (primary)', None), ('GvM', '(b) G over M (placebo)', None),
+             ('SvG', '(c) S over G', None), (('SoverP', 'GoverP'), '(d) List over prose: S {\\large$\\circ$}, G {\\large$\\bullet$}', None)]
+FS = '\\sffamily\\fontsize{7}{8.4}\\selectfont'
+s3 = ['% Generated by paper/make_numbers.py. Do not edit by hand.',
+      '\\definecolor{rmamber}{RGB}{198,118,38}',
+      '\\begin{tikzpicture}[every node/.style={font=\\sffamily}]']
+W_CM, H_CM, GAP = 2.95, 5.0, 0.40
+ylabels = ['GPT-5.4', 'Claude Sonnet 5.5', 'Gemini 3.8 Flash', 'Qwen3.8-27B', '\\textbf{Judges, pooled}',
+           'Skywork-V2 Llama-8B', 'Skywork-V2 Qwen3-8B', 'Tulu 3 8B RM', 'OffsetBias 8B RM', 'Nemotron 32B RM',
+           '\\textbf{Reward models, pooled}']
+yticks = [0, 1, 2, 3, 4.0, 5.4, 6.4, 7.4, 8.4, 9.4, 10.4]
+for pi, (contrast, title, _) in enumerate(s3_panels):
+    opts = ['name=s3p%d' % pi, 'scale only axis', 'width=%.2fcm' % W_CM, 'height=%.2fcm' % H_CM,
+            'xmin=0, xmax=100, ymin=-0.7, ymax=11.0, y dir=reverse, clip=false',
+            'xtick={0,25,50,75,100}', 'xticklabels={0,25,50,75,100}', 'xmajorgrids=true', 'major grid style={gridgray, line width=0.45pt}',
+            'title={%s}' % title,
+            'title style={font=\\sffamily\\fontsize{7.4}{8.8}\\selectfont\\bfseries, text=ink, anchor=south west, at={(0,1)}, yshift=1pt}',
+            'tick label style={font=%s, text=ink}' % FS, 'label style={font=%s, text=ink}' % FS,
+            'axis line style={slate!70, line width=0.5pt}', 'tick style={slate!70, line width=0.45pt}', 'major tick length=2.5pt',
+            'axis x line*=bottom', 'axis y line*=left', 'y axis line style={draw=none}', 'ytick style={draw=none}']
+    if pi == 0:
+        opts += ['ytick={%s}' % ','.join('%.1f' % y for y in yticks), 'yticklabels={%s}' % ', '.join('{%s}' % l for l in ylabels)]
+    else:
+        opts += ['ytick=\\empty', 'at={(s3p%d.south east)}' % (pi - 1), 'anchor=south west', 'xshift=%.2fcm' % GAP]
+    s3.append('\\begin{axis}[%s]' % ', '.join(opts))
+    for yb in (4.0, 10.4):
+        s3.append('\\fill[rowtint] (axis cs:0,%.2f) rectangle (axis cs:100,%.2f);' % (yb - 0.45, yb + 0.45))
+    s3.append('\\draw[slate, densely dashed, line width=0.5pt] (axis cs:50,-0.7) -- (axis cs:50,11.0);')
+    for cls, ev, tag, name in S3EV:
+        y = S3Y[(cls, 'pooled')] if ev == 'pooled' else S3Y[ev]
+        col = 'accentblue' if cls == 'judge' else 'rmamber'
+        pooled = ev == 'pooled'
+        r = 2.3 if pooled else 1.7
+        cs = contrast if isinstance(contrast, tuple) else (contrast,)
+        for k, c in enumerate(cs):
+            v = s3get(cls, ev, c)
+            yy = y + ((-0.21 if k == 0 else 0.21) if len(cs) == 2 else 0.0)
+            if v is None:
+                if k == 0:
+                    s3.append('\\node[font=\\sffamily\\fontsize{6.4}{7.6}\\selectfont, text=slate] at (axis cs:50,%.2f) {n/a};' % y)
+                continue
+            s3.append('\\draw[%s, line width=%.2fpt] (axis cs:%.2f,%.3f) -- (axis cs:%.2f,%.3f);' % (
+                col, 0.9 if pooled else 0.6, v[1], yy, v[2], yy))
+            fill = 'white' if (len(cs) == 2 and k == 0) else col
+            s3.append('\\fill[white] (axis cs:%.2f,%.3f) circle (%.2fpt);' % (v[0], yy, r + 0.6))      # surface ring
+            s3.append('\\filldraw[fill=%s, draw=%s, line width=0.6pt] (axis cs:%.2f,%.3f) circle (%.2fpt);' % (fill, col, v[0], yy, r))
+            if pooled and len(cs) == 1:
+                side = 'west' if v[2] < 80 else 'east'
+                s3.append('\\node[font=\\sffamily\\fontsize{6.4}{7.6}\\selectfont\\bfseries, text=ink, fill=rowtint, anchor=%s, inner sep=1pt] at (axis cs:%.2f,%.3f) {%s};' % (
+                    side, v[2] + 2.5 if side == 'west' else v[1] - 2.5, yy, f1(v[0])))
+        if pooled and len(cs) == 2:                   # one label for both markers: "S / G"
+            vs = [s3get(cls, ev, c) for c in cs]
+            if all(vs):
+                s3.append('\\node[font=\\sffamily\\fontsize{6.4}{7.6}\\selectfont\\bfseries, text=ink, fill=rowtint, anchor=west, inner sep=1pt] at (axis cs:%.2f,%.3f) {%s\\,/\\,%s};' % (
+                    max(v[2] for v in vs) + 2.5, y, f1(vs[0][0]), f1(vs[1][0])))
+    s3.append('\\end{axis}')
+s3.append('\\node[font=%s, text=ink, anchor=north] at ([xshift=%.2fcm, yshift=-0.62cm]s3p0.south west) '
+          '{Win rate $W$ of the first-named version (\\%%); 50 = no preference};' % (FS, (4 * W_CM + 3 * GAP) / 2))
+s3.append('\\end{tikzpicture}')
+write_all('fig_study3.tex', '\n'.join(s3) + '\n')
 
 # Appendix table: per-item Round 2 chain results (Q7 & Q1/Q4/Q5) with subtle zebra tinting
 rows_pi = []

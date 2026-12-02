@@ -37,7 +37,11 @@ def main():
     SP = ('sentence', 'block', 'across')
     # where list answers keep the relations that cross no block: list item, or lead-in / other paragraph (layout labels)
     # and, for the relations that cross a block, whether both ends are list items (a block may also be the lead-in)
-    lay, lay_x = collections.Counter(), collections.Counter()
+    # Eq. (1) of the paper counts as joints the boundaries between list items and between prose sentences, while the
+    # joint-crossing indicator J (Eq. 7) counts every block crossing in a list answer. They part on relations that run
+    # from a lead-in into an item (a block crossing that is no joint) and on multi-sentence relations inside a lead-in
+    # or other prose paragraph of a list answer (a sentence joint that crosses no block): eq1 counts both.
+    lay, lay_x, eq1 = collections.Counter(), collections.Counter(), collections.Counter()
     for c in chain:
         for m in ('', '@gemini38f', '@gpt54', '@sonnet55'):
             for r in items[c]['relations']:
@@ -46,8 +50,17 @@ def main():
                     lay['list_item' if sorted(x.get('layout') or []) == ['list_item'] else 'other'] += 1
                 elif W(x):
                     lay_x['between_list_items' if sorted(x.get('layout') or []) == ['list_item'] else 'other'] += 1
+                if W(x):
+                    item_only = sorted(x.get('layout') or []) == ['list_item']
+                    eq1['n'] += 1
+                    eq1['across_between_items'] += x['span'] == 'across' and item_only
+                    eq1['across_other'] += x['span'] == 'across' and not item_only
+                    eq1['block_in_prose_paragraph'] += x['span'] == 'block' and not item_only
+    eq1['crossing_eq1_joints'] = eq1['across_between_items'] + eq1['block_in_prose_paragraph']
     res['L_within_block_layout'] = dict(lay)
     res['L_across_block_layout'] = dict(lay_x)
+    res['L_eq1_joints'] = dict(eq1, note='four models; relations written in L that cross an Eq. (1) joint (between list '
+                                         'items, or between sentences of a lead-in or other prose paragraph)')
     # Qwen: span of the same relation in P and in L, on the relations written in both (the Q2 base)
     tr = collections.Counter()
     for c in chain:

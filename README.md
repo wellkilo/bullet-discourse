@@ -33,18 +33,31 @@ Code for the paper *Not Just Style: Bullet Points Mark Discourse Structure in LL
 - `score_coverage_experiment.py`: the preregistered scorer (Q1–Q7); `test_score_coverage_synthetic.py` is its synthetic check, run before any real label existed
 - `score_coverage_provisional.py`: pre-adjudication agreement, and helpers shared with the descriptives
 - `coverage_final_descriptives.py`: descriptive companions (joint shares, span transitions, rewrites against natural lists, and Q6)
+- `evidence_language.py`: the language (English original or Chinese reading aid) of the annotators' evidence quotes
+
+### Rewrite extension and Study 3: evaluators and link placement
+
+Both were preregistered together before any rewrite, judge verdict, or reward-model score existed (paper, Appendix K).
+
+- `study3_lib.py`: shared helpers: layout parsing, sentence splitting, and locating each written causal link in the prose answer from the annotators' evidence quotes
+- `rewrite_segmentation.py`: how format-only rewrites segment prose (Qwen's Study 2 rewrites against their human labels), prompts for the self-rewrites and the GPT-4o rewrites, and the projection of located links onto the rewrites (preregistered trigram projection and the post hoc content-word location)
+- `study3_pairs.py`: the five text-identical versions of each prose answer (P, S, G, Gx, M), the pairwise judge prompts, and a manifest with their SHA-256
+- `study3_judge.py`: the four LLM judges (pairwise, both presentation orders); `study3_rm.py`: the five reward models
+- `study3_run_api.sh`: the API calls as run for the paper, with the provider settings
+- `study3_analyze.py`: the preregistered analysis (win rates, cluster bootstrap over questions, decision rule); `study3_selftest.py` checks the pipeline on synthetic evaluator output
+- `study3_posthoc.py`: the post hoc analyses (judges against reward models; dangling bullet openers); `study3_spotcheck.py`: the record of the author's spot check of the versions
 
 ## Data
 
 - **Public inputs:** the LMArena human-preference data (Arena 55k, 100k, and 140k) and GUM (written genres; the Reddit subset is excluded).
-- **Not yet in this repository:** our Study 1 boundary labels, the Study 2 checklists and adjudicated structural labels, the annotation tools, and the result files that `paper/make_numbers.py` reads (`results/` and `coverage_experiment/`). We will add them upon publication.
-- **Not redistributed:** the answer texts of the proprietary 2026 models and of Study 2.
+- **Not yet in this repository:** our Study 1 boundary labels, the Study 2 checklists and adjudicated structural labels, the annotation tools, and the result files that `paper/make_numbers.py` reads (`results/` and `coverage_experiment/`). We will add them with the peer-reviewed version of the paper.
+- **Not redistributed:** the answer texts of the proprietary 2026 models and of Study 2, and therefore also the Study 3 versions, judge prompts, and rewrites built from them. `study3_pairs.py` records the SHA-256 of the versions and judge prompts.
 
 Usage lines in the scripts give paths in our working directory. Its root corresponds to the root of this repository (for example `results/` and `coverage_experiment/`). Raw data folders such as `data_raw/` and the folders of the annotation tools are not included.
 
 ## Requirements
 
-Python 3.10 or later, standard library only. Collecting API answers needs the provider's key in the environment variable named in `run_api_answers.py`.
+Python 3.10 or later, standard library only, except `study3_rm.py`, which needs PyTorch and Hugging Face Transformers. Collecting API answers and judge verdicts needs the provider's key in the environment variable named in `run_api_answers.py`.
 
 ## License
 
