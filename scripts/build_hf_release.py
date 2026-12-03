@@ -84,7 +84,7 @@ def study1(out, a1_csv, a2_csv, adj_csv):
             agreed=agreed, final_label=final, final_label_source=how,
             adjudicated_direction=(adj[n].get('direction') or None) if n in adj else None,
             adjudication_reason_zh=(adj[n].get('reason') or None) if n in adj else None,
-            stratum=w.get('stratum'), weight_boundary=w.get('w_boundary'), weight_answer=w.get('w_answer')))
+            b_linked=c.get('b_linked'), stratum=w.get('stratum'), weight_boundary=w.get('w_boundary'), weight_answer=w.get('w_answer')))
     strata_path = os.path.join(out, 'study1', 'strata_totals.json')
     os.makedirs(os.path.dirname(strata_path), exist_ok=True)
     with open(strata_path, 'w', encoding='utf-8') as fh:
