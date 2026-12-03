@@ -2,6 +2,10 @@
 
 Code for the paper *Not Just Style: Bullet Points Mark Discourse Structure in LLM Explanations* (arXiv link to be added). The data are on Hugging Face: [wellkilo/bullet-discourse](https://huggingface.co/datasets/wellkilo/bullet-discourse).
 
+**Authors:** He Dong<sup>1,2</sup>, Chenhao Wu<sup>3</sup>, Yang Liu<sup>2</sup>, Feiyu Han<sup>3</sup>, Senmiao Pang<sup>4,2</sup>, Jialei Hu<sup>4,2</sup>, Yingguang Yang<sup>2</sup>, Shang Luo<sup>2</sup>, Kefu Xu<sup>2</sup>, Congjing Ran<sup>5</sup>, Bin Chong<sup>2,†</sup>
+
+<sup>1</sup>Beijing Institute of Technology, <sup>2</sup>Peking University, <sup>3</sup>University of the Chinese Academy of Sciences, <sup>4</sup>Nanjing University, <sup>5</sup>Wuhan University (<sup>†</sup>Corresponding author)
+
 ## Contents
 
 | Path | What it does |
@@ -64,3 +68,14 @@ Python 3.10 or later, standard library only, except `study3_rm.py`, which needs 
 ## License
 
 MIT (see `LICENSE`).
+
+## Citation
+
+```bibtex
+@misc{dong2026bullets,
+  title  = {Not Just Style: Bullet Points Mark Discourse Structure in {LLM} Explanations},
+  author = {He Dong and Chenhao Wu and Yang Liu and Feiyu Han and Senmiao Pang and Jialei Hu and Yingguang Yang and Shang Luo and Kefu Xu and Congjing Ran and Bin Chong},
+  year   = {2026},
+  note   = {arXiv preprint; link to be added}
+}
+```
