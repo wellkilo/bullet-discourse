@@ -2,10 +2,12 @@
 """Build the public Hugging Face dataset (wellkilo/bullet-discourse) from the project files.
 
 Release level agreed with the author (2026-12-02): our labels, checklists, evaluator outputs, and counts for every
-study; answer texts only where their source allows it (LMArena 55k: Apache-2.0; LMArena 140k: CC-BY-4.0) or where
-a Qwen model generated them for this study. Texts of proprietary models (2026 API answers, the Study 2 answers of
-GPT-5.4, Claude Sonnet 5.5, and Gemini 3.8 Flash, GPT-4o's rewrites, and the Study 3 versions built from them),
-Arena 100k texts (no license on its dataset card), and GUM texts are left out; their rows keep IDs and labels.
+study; answer texts only where their source allows it (LMArena 55k: Apache-2.0) or where
+a Qwen model generated them for this study. Under LMArena Arena 100k and 140k, user prompts are CC-BY-4.0 while
+model outputs are governed by each model provider's terms of use; accordingly, Arena 140k rows retain prompts
+and omit model answer texts, and Arena 100k rows retain IDs and labels only. Texts of proprietary models (2026
+API answers, the Study 2 answers of GPT-5.4, Claude Sonnet 5.5, and Gemini 3.8 Flash, GPT-4o's rewrites, and
+the Study 3 versions built from them) and GUM texts are likewise omitted; their rows keep IDs and labels.
 No annotation-time records, app logs, or machine translations are included.
 
 Usage (in analysis_pivot/):
@@ -51,7 +53,8 @@ def load(p):
 
 def study1(out, a1_csv, a2_csv, adj_csv):
     key = load('model_boundary_annotation/boundary_key_RESEARCHER_ONLY.json')['cases']
-    wts = load('model_boundary_annotation/sample_weights.json')['cases']
+    sw = load('model_boundary_annotation/sample_weights.json')
+    wts = sw['cases']
     A = [{int(r['case']): r for r in csv.DictReader(open(p, encoding='utf-8'))} for p in (a1_csv, a2_csv)]
     adj = {int(r['case']): r for r in csv.DictReader(open(adj_csv, encoding='utf-8'))} if adj_csv else {}
     assert set(A[0]) == set(A[1]) == {c['case'] for c in key}
@@ -60,10 +63,10 @@ def study1(out, a1_csv, a2_csv, adj_csv):
         n = c['case']; l1, l2 = A[0][n], A[1][n]
         cid = c.get('conversation_id') or ''
         src = cid.split(':')[0] if ':' in cid else ('api2026_prompt_' + cid[:3] if c['source'] == 'model' else 'gum')
-        # prompts of the 100k pool (Arena 100k, or 2026 prompts drawn from it) carry no license: no question text
+        # Arena 100k rows keep IDs and labels only; Arena 140k prompts are CC-BY-4.0 while model outputs follow provider terms
         from_100k = src == 'arena100k' or cid.startswith('a24-')
         qwen_2026 = c.get('period') == '2026' and 'qwen' in (c.get('model') or '').lower()
-        text_ok = src in ('arena55k', 'arena140k') or (qwen_2026 and not from_100k)
+        text_ok = (src == 'arena55k') or (qwen_2026 and not from_100k)
         agreed = l1['label'] == l2['label']
         final, how = (l1['label'], 'agreement') if agreed else (
             (adj[n]['label'], 'adjudication') if n in adj else (None, 'disputed; adjudicated label not included'))
@@ -82,6 +85,11 @@ def study1(out, a1_csv, a2_csv, adj_csv):
             adjudicated_direction=(adj[n].get('direction') or None) if n in adj else None,
             adjudication_reason_zh=(adj[n].get('reason') or None) if n in adj else None,
             stratum=w.get('stratum'), weight_boundary=w.get('w_boundary'), weight_answer=w.get('w_answer')))
+    strata_path = os.path.join(out, 'study1', 'strata_totals.json')
+    os.makedirs(os.path.dirname(strata_path), exist_ok=True)
+    with open(strata_path, 'w', encoding='utf-8') as fh:
+        json.dump(dict(description='Population totals per sampling stratum for Study 1 survey-weighted estimates (Eq. 2 in the paper). Combine with weight_answer and weight_boundary in study1/boundaries.jsonl.', strata=sw['strata']), fh, indent=2, ensure_ascii=False)
+        fh.write('\n')
     return write_jsonl(out, 'study1/boundaries.jsonl', rows), rows
 
 
@@ -274,7 +282,7 @@ def main():
     files = {}
     for dp, _, fs in os.walk(out):
         for f in fs:
-            if f.endswith('.jsonl'):
+            if f.endswith('.jsonl') or f == 'strata_totals.json':
                 p = os.path.join(dp, f); files[os.path.relpath(p, out)] = hashlib.sha256(open(p, 'rb').read()).hexdigest()
     json.dump(dict(counts=report, sha256=files), open(os.path.join(out, 'release_manifest.json'), 'w'), indent=1)
     print(json.dumps(report, indent=1))
