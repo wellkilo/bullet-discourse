@@ -1,17 +1,30 @@
 # Not Just Style: Bullet Points Mark Discourse Structure in LLM Explanations
 
-Code for the paper *Not Just Style: Bullet Points Mark Discourse Structure in LLM Explanations* (arXiv link to be added). The data are on Hugging Face: [wellkilo/bullet-discourse](https://huggingface.co/datasets/wellkilo/bullet-discourse).
+Code for the paper *Not Just Style: Bullet Points Mark Discourse Structure in LLM Explanations*. The data are on Hugging Face: [wellkilo/bullet-discourse](https://huggingface.co/datasets/wellkilo/bullet-discourse).
 
 **Authors:** He Dong<sup>1,2</sup>, Senmiao Pang<sup>3,2</sup>, Jialei Hu<sup>3,2</sup>, Feiyu Han<sup>4</sup>, Chenhao Wu<sup>4</sup>, Yang Liu<sup>2</sup>, Yingguang Yang<sup>2</sup>, Shang Luo<sup>2</sup>, Kefu Xu<sup>2</sup>, Congjing Ran<sup>5</sup>, Bin Chong<sup>2,†</sup>
 
 <sup>1</sup>Beijing Institute of Technology, <sup>2</sup>Peking University, <sup>3</sup>Nanjing University, <sup>4</sup>University of the Chinese Academy of Sciences, <sup>5</sup>Wuhan University (<sup>†</sup>Corresponding author)
 
+## Quickstart: Reproduce Headline Results from Hugging Face
+
+Every headline estimate from Studies 1–3 and the rewrite extension can be verified directly from the public Hugging Face release with **Python 3.10+ standard library only** (no extra packages required):
+
+```bash
+# 1. Download the public dataset (e.g., via git clone or huggingface-hub CLI)
+git clone https://huggingface.co/datasets/wellkilo/bullet-discourse ./hf_data
+
+# 2. Verify all 15 SHA-256 checksums and recompute headline numbers
+python3 scripts/reproduce_from_hf.py --data-dir ./hf_data
+```
+
 ## Contents
 
 | Path | What it does |
 | --- | --- |
-| `paper/make_numbers.py` | Computes every number, generated figure, and generated table in the paper from the result files, as LaTeX macros (`\num{name}`), and asserts each claim the text makes about a number |
-| `scripts/` | Analysis and data-construction scripts (Python 3, standard library only) |
+| `scripts/reproduce_from_hf.py` | Verifies `release_manifest.json` SHA-256 checksums and reproduces headline estimates for Studies 1–3 and the rewrite extension directly from the public Hugging Face JSONL files (standard library only) |
+| `paper/make_numbers.py` | Computes every LaTeX macro (`\num{name}`), figure, and appendix table from the full internal `results/` and `coverage_experiment/` directories (to be added with the peer-reviewed release) |
+| `scripts/` | Full pipeline, data-construction, and analysis scripts (Python 3, standard library only, except `study3_rm.py`) |
 
 ### Study 1: relations at model boundaries
 
@@ -56,14 +69,14 @@ Both were preregistered together before any rewrite, judge verdict, or reward-mo
 
 - **Public inputs:** the LMArena human-preference data (Arena 55k, 100k, and 140k) and GUM (written genres; the Reddit subset is excluded).
 - **Our data:** the Study 1 boundary labels, the Study 2 checklists and adjudicated structural labels, and the Study 3 and rewrite-extension evaluator outputs, on Hugging Face: [wellkilo/bullet-discourse](https://huggingface.co/datasets/wellkilo/bullet-discourse) (v1.0).
-- **Not yet in this repository:** the annotation tools and the result files that `paper/make_numbers.py` reads (`results/` and `coverage_experiment/`). We will add them with the peer-reviewed version of the paper.
-- **Not redistributed:** the answer texts of proprietary models (the 2026 API answers, and the Study 2 answers of GPT-5.4, Claude Sonnet 5.5, and Gemini 3.8 Flash), and the Study 3 versions, judge prompts, and rewrites built from them. The dataset includes answer texts only from LMArena 55k and from Qwen models (plus CC BY 4.0 prompts from LMArena 140k). `study3_pairs.py` records the SHA-256 of the versions and judge prompts.
+- **Not yet in this repository:** the annotation tools and the full internal intermediate directories that `paper/make_numbers.py` reads (`results/` and `coverage_experiment/`, which include corpus-scale per-answer counts). To verify the headline Study 1–3 and rewrite-extension estimates immediately from the public Hugging Face release, run `scripts/reproduce_from_hf.py` (see [Quickstart](#quickstart-reproduce-headline-results-from-hugging-face) above). We will release the remaining internal result files and annotation tools with the peer-reviewed version.
+- **Not redistributed:** proprietary-model answer texts generated for this study (2026 API answers, Study 2/3 answers of GPT-5.4, Claude Sonnet 5.5, and Gemini 3.8 Flash, and GPT-4o rewrites), and the Study 3 versions and judge prompts built from them. All 2026 API rows in Study 1 omit answer text; the dataset includes answer texts only from LMArena Arena 55k (under Apache-2.0, as rendered Study 1 annotation cards) and from Qwen models generated for Studies 2–3 and rewrites (plus CC BY 4.0 prompts from LMArena 140k). `study3_pairs.py` records the SHA-256 of the versions and judge prompts.
 
-Usage lines in the scripts give paths in our working directory. Its root corresponds to the root of this repository (for example `results/` and `coverage_experiment/`). Raw data folders such as `data_raw/` and the folders of the annotation tools are not included.
+Usage lines in the pipeline scripts give paths in our working directory (`results/` and `coverage_experiment/`). Raw data folders such as `data_raw/` and the folders of the annotation tools are not included.
 
 ## Requirements
 
-Python 3.10 or later, standard library only, except `study3_rm.py`, which needs PyTorch and Hugging Face Transformers. Collecting API answers and judge verdicts needs the provider's key in the environment variable named in `run_api_answers.py`.
+Python 3.10 or later, standard library only (`requirements.txt` documents optional dependencies). Only `scripts/study3_rm.py` needs PyTorch and Hugging Face Transformers. Collecting API answers and judge verdicts needs the provider's key in the environment variable named in `run_api_answers.py`.
 
 ## License
 
@@ -76,6 +89,6 @@ MIT (see `LICENSE`).
   title  = {Not Just Style: Bullet Points Mark Discourse Structure in {LLM} Explanations},
   author = {He Dong and Senmiao Pang and Jialei Hu and Feiyu Han and Chenhao Wu and Yang Liu and Yingguang Yang and Shang Luo and Kefu Xu and Congjing Ran and Bin Chong},
   year   = {2026},
-  note   = {arXiv preprint; link to be added}
+  note   = {Preprint}
 }
 ```

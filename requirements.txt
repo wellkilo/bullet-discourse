@@ -1,0 +1,9 @@
+# Core reproduction (scripts/reproduce_from_hf.py) and nearly all analysis scripts
+# use Python 3.10+ standard library only (no third-party packages required).
+#
+# Optional: only required if re-running open reward models locally (scripts/study3_rm.py)
+# or downloading the Hugging Face dataset via CLI.
+# torch>=2.2.0
+# transformers>=4.46.0
+# accelerate>=0.30.0
+# huggingface-hub>=0.25.0
