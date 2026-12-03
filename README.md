@@ -1,6 +1,6 @@
 # Not Just Style: Bullet Points Mark Discourse Structure in LLM Explanations
 
-Code for the paper *Not Just Style: Bullet Points Mark Discourse Structure in LLM Explanations* (arXiv link to be added).
+Code for the paper *Not Just Style: Bullet Points Mark Discourse Structure in LLM Explanations* (arXiv link to be added). The data are on Hugging Face: [wellkilo/bullet-discourse](https://huggingface.co/datasets/wellkilo/bullet-discourse).
 
 ## Contents
 
@@ -46,12 +46,14 @@ Both were preregistered together before any rewrite, judge verdict, or reward-mo
 - `study3_run_api.sh`: the API calls as run for the paper, with the provider settings
 - `study3_analyze.py`: the preregistered analysis (win rates, cluster bootstrap over questions, decision rule); `study3_selftest.py` checks the pipeline on synthetic evaluator output
 - `study3_posthoc.py`: the post hoc analyses (judges against reward models; dangling bullet openers); `study3_spotcheck.py`: the record of the author's spot check of the versions
+- `build_hf_release.py`: builds the Hugging Face dataset from the project files, applying the text policy below
 
 ## Data
 
 - **Public inputs:** the LMArena human-preference data (Arena 55k, 100k, and 140k) and GUM (written genres; the Reddit subset is excluded).
-- **Not yet in this repository:** our Study 1 boundary labels, the Study 2 checklists and adjudicated structural labels, the annotation tools, and the result files that `paper/make_numbers.py` reads (`results/` and `coverage_experiment/`). We will add them with the peer-reviewed version of the paper.
-- **Not redistributed:** the answer texts of the proprietary 2026 models and of Study 2, and therefore also the Study 3 versions, judge prompts, and rewrites built from them. `study3_pairs.py` records the SHA-256 of the versions and judge prompts.
+- **Our data:** the Study 1 boundary labels, the Study 2 checklists and adjudicated structural labels, and the Study 3 and rewrite-extension evaluator outputs, on Hugging Face: [wellkilo/bullet-discourse](https://huggingface.co/datasets/wellkilo/bullet-discourse) (v1.0).
+- **Not yet in this repository:** the annotation tools and the result files that `paper/make_numbers.py` reads (`results/` and `coverage_experiment/`). We will add them with the peer-reviewed version of the paper.
+- **Not redistributed:** the answer texts of proprietary models (the 2026 API answers, and the Study 2 answers of GPT-5.4, Claude Sonnet 5.5, and Gemini 3.8 Flash), and the Study 3 versions, judge prompts, and rewrites built from them. The dataset includes texts only from LMArena 55k and 140k and from Qwen models. `study3_pairs.py` records the SHA-256 of the versions and judge prompts.
 
 Usage lines in the scripts give paths in our working directory. Its root corresponds to the root of this repository (for example `results/` and `coverage_experiment/`). Raw data folders such as `data_raw/` and the folders of the annotation tools are not included.
 
