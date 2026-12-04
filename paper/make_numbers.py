@@ -21,11 +21,13 @@ def neg(s):
 
 
 def f1(x):
-    return neg('%.1f' % x)
+    s = '%.1f' % x
+    return '0.0' if s == '-0.0' else neg(s)
 
 
 def f2(x):
-    return neg('%.2f' % x)
+    s = '%.2f' % x
+    return '0.00' if s == '-0.00' else neg(s)
 
 
 def sf2(x):
